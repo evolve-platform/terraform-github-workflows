@@ -5,28 +5,29 @@ These workflows are to be used as building blocks for our GH Actions pipelines. 
 
 ## Plan and apply
 
-Each cloud has its own workflow. It plans a site's infrastructure on a pull
-request and applies it from the default branch, with Terraform or OpenTofu:
+These workflows plan a site's infrastructure on a pull request and apply it
+from the default branch, with Terraform or OpenTofu. Each cloud has a plan
+workflow and an apply workflow:
 
-| Cloud        | Workflow                                    |
-| ------------ | ------------------------------------------- |
-| Google Cloud | `.github/workflows/plan-apply-gcp-v1.yaml`   |
-| Azure        | `.github/workflows/plan-apply-azure-v1.yaml` |
+| Cloud        | Plan                                 | Apply                                 |
+| ------------ | ------------------------------------ | ------------------------------------- |
+| Google Cloud | `.github/workflows/plan-gcp-v1.yaml`   | `.github/workflows/apply-gcp-v1.yaml`   |
+| Azure        | `.github/workflows/plan-azure-v1.yaml` | `.github/workflows/apply-azure-v1.yaml` |
 
-Each workflow does the same work, except for signing in. The work is done by
-three composite actions in `.github/actions`, and a site can also use them in
-a workflow of its own:
+The workflows differ only in how they sign in. The work itself is done by
+three composite actions in `.github/actions`, which a site can also use in a
+workflow of its own:
 
 - `setup-cli` installs `terraform` or `tofu` at a given version.
 - `plan` runs `init` and `plan`. It writes the plan to the job summary and to
   a pull request comment.
 - `apply` runs `init` and `apply` on the default branch.
 
-The workflows use the actions at the `v1` tag. A change to an action reaches
-every caller of a `-v1` workflow once that tag moves.
+The workflows use these actions at the `v1` tag. A change to an action reaches
+every caller of a `-v1` workflow as soon as that tag moves.
 
-The workflow runs the cli directly, so a site needs only its root module. A
-site calls it with `uses:`, pinned by commit sha, once per environment:
+The workflows run the cli directly, so a site needs only its root module. A
+site calls them with `uses:`, pinned by commit sha, once per environment:
 
 ```yaml
 on:
@@ -35,49 +36,65 @@ on:
     branches: [main]
 
 jobs:
-  infrastructure:
-    uses: evolve-platform/terraform-github-workflows/.github/workflows/plan-apply-gcp-v1.yaml@<commit sha>
+  plan:
+    if: github.event_name == 'pull_request'
+    uses: evolve-platform/terraform-github-workflows/.github/workflows/plan-gcp-v1.yaml@<commit sha>
     permissions:
       contents: read
       id-token: write
       pull-requests: write
     with:
       environment: tst
-      mode: ${{ github.event_name == 'pull_request' && 'plan' || 'apply' }}
       cli: tofu
       cli-version: 1.13.9
       working-directory: configuration
       backend-config: envs/tst.backend.hcl
       var-file: envs/tst.tfvars
       workload-identity-provider: projects/123/locations/global/workloadIdentityPools/github/providers/github
-      plan-service-account: plan@evolve-tst.iam.gserviceaccount.com
-      apply-service-account: apply@evolve-tst.iam.gserviceaccount.com
+      service-account: plan@evolve-tst.iam.gserviceaccount.com
+
+  apply:
+    if: github.event_name == 'push'
+    uses: evolve-platform/terraform-github-workflows/.github/workflows/apply-gcp-v1.yaml@<commit sha>
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: tst
+      cli: tofu
+      cli-version: 1.13.9
+      working-directory: configuration
+      backend-config: envs/tst.backend.hcl
+      var-file: envs/tst.tfvars
+      workload-identity-provider: projects/123/locations/global/workloadIdentityPools/github/providers/github
+      service-account: apply@evolve-tst.iam.gserviceaccount.com
 
   deploy:
-    needs: infrastructure
+    needs: apply
     # …
 ```
 
-- **mode.** `plan` runs `init` and `plan` and writes the plan to the job
-  summary. Unless `comment: false`, it also writes the plan to one comment per
+- **Plan.** It runs `init` and `plan` and writes the plan to the job summary.
+  Unless `comment: false`, it also writes the plan to one comment per
   environment on the pull request, updated on each push. A failing plan fails
-  the check. `apply` runs only on the default branch. It runs `init` and
+  the check.
+- **Apply.** It runs only on the default branch. It runs `init` and
   `apply -auto-approve`, which plans afresh from that branch, so a plan made on
-  a pull request is never applied. Any other mode fails the plan job.
+  a pull request is never applied. Only the plan needs `pull-requests: write`.
 - **cli.** `terraform` or `tofu`, at `cli-version`.
 - **Files.** `init` reads the backend configuration from `backend-config`, and
   `plan` and `apply` read the variables from `var-file`. Both paths are
-  relative to `working-directory`. The workflow assumes no file names: left
+  relative to `working-directory`. The workflows assume no file names: left
   empty, `init` gets no `-backend-config` and `plan` and `apply` get no
   `-var-file`.
-- **Identities.** No long-lived secrets: the job signs in through OIDC, with
-  one identity for plans and one for applies. Each cloud's identity inputs are
+- **Identities.** No long-lived secrets: the job signs in through OIDC. Give
+  the plan and the apply each their own identity. The identity inputs are
   required.
   - Google Cloud: the job signs in through `workload-identity-provider`, as
-    `plan-service-account` or `apply-service-account`.
-  - Azure: the job signs in as `plan-client-id` or `apply-client-id` in
-    `tenant-id` and `subscription-id`. The providers read that identity
-    through `ARM_USE_OIDC`.
+    `service-account`.
+  - Azure: the job signs in as `client-id` in `tenant-id` and
+    `subscription-id`. The providers read that identity through
+    `ARM_USE_OIDC`.
   - A plan runs without a GitHub environment, so its token's subject is
     `repo:<owner>/<repo>:pull_request`.
   - An apply runs in the GitHub environment named `environment`, where `prd`
@@ -87,7 +104,7 @@ jobs:
     read-only, except for the state lock and the sops key.
 - **sops.** A sops provider decrypts with the signed-in identity, through Cloud
   KMS on Google Cloud and Key Vault on Azure, so that identity needs decrypt
-  rights on the key. The workflow installs no sops binary.
+  rights on the key. The workflows install no sops binary.
 - **Secrets in the plan.** The posted plan is the output of `show`, which
   prints a sensitive value as `(sensitive value)`. A secret appears in the plan
   only where the configuration does not mark it sensitive.
@@ -97,6 +114,7 @@ jobs:
 
 ### Adding a cloud
 
-A new cloud gets its own `plan-apply-<cloud>-v1.yaml`. Copy an existing one,
-then replace its identity inputs and its sign-in steps. The permissions, the
-concurrency, the environment and the action calls stay the same.
+A new cloud gets its own `plan-<cloud>-v1.yaml` and `apply-<cloud>-v1.yaml`.
+Copy the files of an existing cloud, then replace their identity inputs and
+their sign-in steps. The permissions, the concurrency, the environment and the
+action calls stay as they are.
