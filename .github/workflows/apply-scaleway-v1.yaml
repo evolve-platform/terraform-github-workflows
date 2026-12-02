@@ -44,6 +44,12 @@ on:
       secret-key:
         description: "The secret key of the API key an apply runs with."
         required: true
+      state-passphrase:
+        description: "The passphrase of the encrypted state, exported as TF_VAR_state_passphrase. Left out, nothing is exported."
+        required: false
+      github-token:
+        description: "A token for the github provider, exported as GITHUB_TOKEN. Left out, nothing is exported."
+        required: false
 
 permissions: {}
 
@@ -70,6 +76,22 @@ jobs:
             echo "::error::access-key and secret-key must not be empty"
             exit 1
           fi
+
+      # Exported only when set: an empty TF_VAR_ would override the
+      # variable's default, so a caller passing neither sees no change.
+      - name: Export the optional secrets
+        env:
+          STATE_PASSPHRASE: ${{ secrets.state-passphrase }}
+          GH_PROVIDER_TOKEN: ${{ secrets.github-token }}
+        run: |
+          export_secret() {
+            if [ -n "$2" ]; then
+              delimiter="EOF_$(openssl rand -hex 16)"
+              printf '%s<<%s\n%s\n%s\n' "$1" "$delimiter" "$2" "$delimiter" >> "$GITHUB_ENV"
+            fi
+          }
+          export_secret TF_VAR_state_passphrase "$STATE_PASSPHRASE"
+          export_secret GITHUB_TOKEN "$GH_PROVIDER_TOKEN"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
