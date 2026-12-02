@@ -128,6 +128,10 @@ jobs:
 
   - The plan key is a repository secret, so any workflow on any branch can
     read it.
+  - Two optional secrets reach the cli as environment variables:
+    `state-passphrase` as `TF_VAR_state_passphrase`, for a root module that
+    encrypts its state, and `github-token` as `GITHUB_TOKEN`, for the github
+    provider. Each is exported only when the caller passes a value.
 - **sops.** A sops provider decrypts with the signed-in identity: through
   Cloud KMS on Google Cloud, Key Vault on Azure and KMS on AWS. That identity
   needs decrypt rights on the key. The workflows install no sops binary, and
