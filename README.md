@@ -9,10 +9,12 @@ These workflows plan a site's infrastructure on a pull request and apply it
 from the default branch, with Terraform or OpenTofu. Each cloud has a plan
 workflow and an apply workflow:
 
-| Cloud        | Plan                                 | Apply                                 |
-| ------------ | ------------------------------------ | ------------------------------------- |
-| Google Cloud | `.github/workflows/plan-gcp-v1.yaml`   | `.github/workflows/apply-gcp-v1.yaml`   |
-| Azure        | `.github/workflows/plan-azure-v1.yaml` | `.github/workflows/apply-azure-v1.yaml` |
+| Cloud        | Plan                                      | Apply                                      |
+| ------------ | ----------------------------------------- | ------------------------------------------ |
+| Google Cloud | `.github/workflows/plan-gcp-v1.yaml`      | `.github/workflows/apply-gcp-v1.yaml`      |
+| Azure        | `.github/workflows/plan-azure-v1.yaml`    | `.github/workflows/apply-azure-v1.yaml`    |
+| AWS          | `.github/workflows/plan-aws-v1.yaml`      | `.github/workflows/apply-aws-v1.yaml`      |
+| Scaleway     | `.github/workflows/plan-scaleway-v1.yaml` | `.github/workflows/apply-scaleway-v1.yaml` |
 
 The workflows differ only in how they sign in. The work itself is done by
 three composite actions in `.github/actions`, which a site can also use in a
@@ -87,14 +89,16 @@ jobs:
   relative to `working-directory`. The workflows assume no file names: left
   empty, `init` gets no `-backend-config` and `plan` and `apply` get no
   `-var-file`.
-- **Identities.** No long-lived secrets: the job signs in through OIDC. Give
-  the plan and the apply each their own identity. The identity inputs are
-  required.
+- **Identities.** Give the plan and the apply each their own identity. The
+  identity inputs are required. On Google Cloud, Azure and AWS the job signs
+  in through OIDC, so no long-lived secret exists:
   - Google Cloud: the job signs in through `workload-identity-provider`, as
     `service-account`.
   - Azure: the job signs in as `client-id` in `tenant-id` and
     `subscription-id`. The providers read that identity through
     `ARM_USE_OIDC`.
+  - AWS: the job assumes `role-arn` in `region`. The session lasts one hour,
+    so an apply that runs longer fails partway.
   - A plan runs without a GitHub environment, so its token's subject is
     `repo:<owner>/<repo>:pull_request`.
   - An apply runs in the GitHub environment named `environment`, where `prd`
@@ -102,9 +106,32 @@ jobs:
     `repo:<owner>/<repo>:environment:<environment>`.
   - Trust each identity for its own subject only. Keep the plan identity
     read-only, except for the state lock and the sops key.
-- **sops.** A sops provider decrypts with the signed-in identity, through Cloud
-  KMS on Google Cloud and Key Vault on Azure, so that identity needs decrypt
-  rights on the key. The workflows install no sops binary.
+- **Scaleway.** Scaleway has no workload identity federation, so the job runs
+  with the API key of an IAM application, passed as the `access-key` and
+  `secret-key` secrets. The job hands that key to the provider and to the S3
+  backend, and `project-id` to the provider.
+  - Give the plan and the apply each their own application. Keep the plan's
+    policy read-only, except for the state bucket.
+  - Set an expiry on each key and rotate it: a leaked key stays valid until it
+    expires.
+  - Keep the apply key as a secret of the GitHub environment, so only the
+    apply job, behind the environment's approval, can read it. The caller
+    passes it by name even though only the environment holds it:
+
+    ```yaml
+    apply:
+      uses: evolve-platform/terraform-github-workflows/.github/workflows/apply-scaleway-v1.yaml@<commit sha>
+      secrets:
+        access-key: ${{ secrets.SCW_ACCESS_KEY }}
+        secret-key: ${{ secrets.SCW_SECRET_KEY }}
+    ```
+
+  - The plan key is a repository secret, so any workflow on any branch can
+    read it.
+- **sops.** A sops provider decrypts with the signed-in identity: through
+  Cloud KMS on Google Cloud, Key Vault on Azure and KMS on AWS. That identity
+  needs decrypt rights on the key. The workflows install no sops binary, and
+  on Scaleway they provide no key for sops.
 - **Secrets in the plan.** The posted plan is the output of `show`, which
   prints a sensitive value as `(sensitive value)`. A secret appears in the plan
   only where the configuration does not mark it sensitive.
@@ -115,6 +142,6 @@ jobs:
 ### Adding a cloud
 
 A new cloud gets its own `plan-<cloud>-v1.yaml` and `apply-<cloud>-v1.yaml`.
-Copy the files of an existing cloud, then replace their identity inputs and
-their sign-in steps. The permissions, the concurrency, the environment and the
-action calls stay as they are.
+Copy the files of the closest cloud, then replace their identity inputs and
+their sign-in steps. The concurrency, the environment and the action calls stay as they are.
+Drop `id-token: write` from a cloud without OIDC.

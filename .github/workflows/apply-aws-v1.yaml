@@ -1,0 +1,79 @@
+name: Apply on AWS
+
+# A site's infrastructure on AWS, applied from the default branch with
+# Terraform or OpenTofu. The README describes the inputs and the identity.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "The environment, such as tst or prd. The job runs in the GitHub environment of this name."
+        required: true
+        type: string
+      cli:
+        description: "terraform or tofu."
+        required: true
+        type: string
+      cli-version:
+        description: "The version of the cli, such as 1.13.3."
+        required: true
+        type: string
+      working-directory:
+        description: "The directory holding the root module."
+        required: false
+        type: string
+        default: "."
+      backend-config:
+        description: "The backend configuration file, relative to the working directory. Left empty, init passes none."
+        required: false
+        type: string
+        default: ""
+      var-file:
+        description: "The variables file, relative to the working directory. Left empty, apply passes none."
+        required: false
+        type: string
+        default: ""
+      role-arn:
+        description: "The ARN of the IAM role an apply assumes."
+        required: true
+        type: string
+      region:
+        description: "The region the session is issued in, such as eu-central-1."
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    # Applies of one environment run one at a time and are never cancelled.
+    concurrency:
+      group: apply-${{ github.repository }}-${{ inputs.environment }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: evolve-platform/terraform-github-workflows/.github/actions/setup-cli@v1
+        with:
+          cli: ${{ inputs.cli }}
+          cli-version: ${{ inputs.cli-version }}
+
+      - name: Sign in to AWS
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          role-to-assume: ${{ inputs.role-arn }}
+          aws-region: ${{ inputs.region }}
+
+      - uses: evolve-platform/terraform-github-workflows/.github/actions/apply@v1
+        with:
+          cli: ${{ inputs.cli }}
+          working-directory: ${{ inputs.working-directory }}
+          backend-config: ${{ inputs.backend-config }}
+          var-file: ${{ inputs.var-file }}
