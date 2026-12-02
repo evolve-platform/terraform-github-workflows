@@ -61,7 +61,7 @@ jobs:
     # One plan per pull request and environment; a newer push replaces it. The
     # state lock keeps a plan and an apply from overlapping.
     concurrency:
-      group: plan-${{ github.repository }}-${{ inputs.environment }}-${{ github.ref }}
+      group: plan-${{ github.repository }}-${{ inputs.environment }}-${{ inputs.working-directory }}-${{ github.ref }}
       cancel-in-progress: true
     steps:
       # Scaleway has no workload identity federation, so the job runs with an

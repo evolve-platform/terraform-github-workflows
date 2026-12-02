@@ -63,7 +63,7 @@ jobs:
     # One plan per pull request and environment; a newer push replaces it. The
     # state lock keeps a plan and an apply from overlapping.
     concurrency:
-      group: plan-${{ github.repository }}-${{ inputs.environment }}-${{ github.ref }}
+      group: plan-${{ github.repository }}-${{ inputs.environment }}-${{ inputs.working-directory }}-${{ github.ref }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
