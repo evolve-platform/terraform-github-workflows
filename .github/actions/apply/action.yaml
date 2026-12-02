@@ -1,0 +1,64 @@
+name: Apply
+description: >-
+  Runs init and apply -auto-approve with the cli setup-cli installed, only on
+  the default branch. Expects a checkout and a signed-in cloud identity.
+
+inputs:
+  cli:
+    description: "terraform or tofu."
+    required: true
+  working-directory:
+    description: "The directory holding the root module."
+    required: false
+    default: "."
+  backend-config:
+    description: "The backend configuration file, relative to the working directory. Left empty, init passes none."
+    required: false
+    default: ""
+  var-file:
+    description: "The variables file, relative to the working directory. Left empty, apply passes none."
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # An apply plans afresh from the default branch; a plan made on a pull
+    # request is never applied.
+    - name: Check the branch
+      shell: bash
+      env:
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: |
+        if [ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
+          echo "::error::An apply runs only from the default branch, not from $GITHUB_REF"
+          exit 1
+        fi
+
+    - name: Init
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CLI: ${{ inputs.cli }}
+        BACKEND_CONFIG: ${{ inputs.backend-config }}
+      run: |
+        set -euo pipefail
+        args=()
+        if [ -n "$BACKEND_CONFIG" ]; then
+          args+=("-backend-config=$BACKEND_CONFIG")
+        fi
+        "$CLI" init -input=false -no-color -reconfigure "${args[@]}"
+
+    - name: Apply
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CLI: ${{ inputs.cli }}
+        VAR_FILE: ${{ inputs.var-file }}
+      run: |
+        set -euo pipefail
+        args=()
+        if [ -n "$VAR_FILE" ]; then
+          args+=("-var-file=$VAR_FILE")
+        fi
+        "$CLI" apply -input=false -no-color -lock-timeout=10m -auto-approve "${args[@]}"
