@@ -25,8 +25,10 @@ workflow of its own:
   a pull request comment.
 - `apply` runs `init` and `apply` on the default branch.
 
-The workflows use these actions at the `v1` tag. A change to an action reaches
-every caller of a `-v1` workflow as soon as that tag moves.
+The workflows pin these actions by full commit sha, with the version as a
+comment, because a site that only allows sha pins applies that rule inside a
+called workflow too. Changing an action therefore takes two commits: the action
+first, then the pins that point at it.
 
 The workflows run the cli directly, so a site needs only its root module. A
 site calls them with `uses:`, pinned by commit sha, once per environment:

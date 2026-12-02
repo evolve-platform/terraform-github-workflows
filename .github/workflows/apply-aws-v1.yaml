@@ -60,7 +60,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: evolve-platform/terraform-github-workflows/.github/actions/setup-cli@v1
+      - uses: evolve-platform/terraform-github-workflows/.github/actions/setup-cli@5eaf8c3a0db43edf0e4fbf889b3a185819dd4950 # v1
         with:
           cli: ${{ inputs.cli }}
           cli-version: ${{ inputs.cli-version }}
@@ -71,7 +71,7 @@ jobs:
           role-to-assume: ${{ inputs.role-arn }}
           aws-region: ${{ inputs.region }}
 
-      - uses: evolve-platform/terraform-github-workflows/.github/actions/apply@v1
+      - uses: evolve-platform/terraform-github-workflows/.github/actions/apply@5eaf8c3a0db43edf0e4fbf889b3a185819dd4950 # v1
         with:
           cli: ${{ inputs.cli }}
           working-directory: ${{ inputs.working-directory }}
