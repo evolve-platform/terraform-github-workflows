@@ -57,7 +57,7 @@ jobs:
       id-token: write
     # Applies of one environment run one at a time and are never cancelled.
     concurrency:
-      group: apply-${{ github.repository }}-${{ inputs.environment }}
+      group: apply-${{ github.repository }}-${{ inputs.environment }}-${{ inputs.working-directory }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

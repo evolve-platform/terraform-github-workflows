@@ -135,9 +135,11 @@ jobs:
 - **Secrets in the plan.** The posted plan is the output of `show`, which
   prints a sensitive value as `(sensitive value)`. A secret appears in the plan
   only where the configuration does not mark it sensitive.
-- **Concurrency.** For one repository and environment, applies run one at a
-  time and are never cancelled. A newer push to a pull request replaces its
-  running plan. The state lock keeps a plan and an apply from overlapping.
+- **Concurrency.** For one repository, environment and `working-directory`,
+  applies run one at a time and are never cancelled. A newer push to a pull
+  request replaces the running plan of the same root module only, so a
+  repository with several root modules plans and applies each of them. The
+  state lock keeps a plan and an apply from overlapping.
 
 ### Adding a cloud
 
