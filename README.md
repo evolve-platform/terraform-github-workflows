@@ -11,10 +11,10 @@ workflow and an apply workflow:
 
 | Cloud        | Plan                                      | Apply                                      |
 | ------------ | ----------------------------------------- | ------------------------------------------ |
-| Google Cloud | `.github/workflows/plan-gcp-v1.yaml`      | `.github/workflows/apply-gcp-v1.yaml`      |
-| Azure        | `.github/workflows/plan-azure-v1.yaml`    | `.github/workflows/apply-azure-v1.yaml`    |
-| AWS          | `.github/workflows/plan-aws-v1.yaml`      | `.github/workflows/apply-aws-v1.yaml`      |
-| Scaleway     | `.github/workflows/plan-scaleway-v1.yaml` | `.github/workflows/apply-scaleway-v1.yaml` |
+| Google Cloud | `.github/workflows/plan-gcp-v0.yaml`      | `.github/workflows/apply-gcp-v0.yaml`      |
+| Azure        | `.github/workflows/plan-azure-v0.yaml`    | `.github/workflows/apply-azure-v0.yaml`    |
+| AWS          | `.github/workflows/plan-aws-v0.yaml`      | `.github/workflows/apply-aws-v0.yaml`      |
+| Scaleway     | `.github/workflows/plan-scaleway-v0.yaml` | `.github/workflows/apply-scaleway-v0.yaml` |
 
 The workflows differ only in how they sign in. The work itself is done by
 three composite actions in `.github/actions`, which a site can also use in a
@@ -25,8 +25,8 @@ workflow of its own:
   a pull request comment.
 - `apply` runs `init` and `apply` on the default branch.
 
-The workflows use these actions at the `v1` tag. A change to an action reaches
-every caller of a `-v1` workflow as soon as that tag moves.
+The workflows use these actions at the `v0` tag. A change to an action reaches
+every caller of a `-v0` workflow as soon as that tag moves.
 
 The workflows run the cli directly, so a site needs only its root module. A
 site calls them with `uses:`, pinned by commit sha, once per environment:
@@ -40,7 +40,7 @@ on:
 jobs:
   plan:
     if: github.event_name == 'pull_request'
-    uses: evolve-platform/terraform-github-workflows/.github/workflows/plan-gcp-v1.yaml@<commit sha>
+    uses: evolve-platform/terraform-github-workflows/.github/workflows/plan-gcp-v0.yaml@<commit sha>
     permissions:
       contents: read
       id-token: write
@@ -57,7 +57,7 @@ jobs:
 
   apply:
     if: github.event_name == 'push'
-    uses: evolve-platform/terraform-github-workflows/.github/workflows/apply-gcp-v1.yaml@<commit sha>
+    uses: evolve-platform/terraform-github-workflows/.github/workflows/apply-gcp-v0.yaml@<commit sha>
     permissions:
       contents: read
       id-token: write
@@ -120,7 +120,7 @@ jobs:
 
     ```yaml
     apply:
-      uses: evolve-platform/terraform-github-workflows/.github/workflows/apply-scaleway-v1.yaml@<commit sha>
+      uses: evolve-platform/terraform-github-workflows/.github/workflows/apply-scaleway-v0.yaml@<commit sha>
       secrets:
         access-key: ${{ secrets.SCW_ACCESS_KEY }}
         secret-key: ${{ secrets.SCW_SECRET_KEY }}
@@ -141,7 +141,7 @@ jobs:
 
 ### Adding a cloud
 
-A new cloud gets its own `plan-<cloud>-v1.yaml` and `apply-<cloud>-v1.yaml`.
+A new cloud gets its own `plan-<cloud>-v0.yaml` and `apply-<cloud>-v0.yaml`.
 Copy the files of the closest cloud, then replace their identity inputs and
 their sign-in steps. The concurrency, the environment and the action calls stay as they are.
 Drop `id-token: write` from a cloud without OIDC.

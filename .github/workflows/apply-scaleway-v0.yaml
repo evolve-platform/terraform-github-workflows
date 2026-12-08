@@ -75,12 +75,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: evolve-platform/terraform-github-workflows/.github/actions/setup-cli@v1
+      - uses: evolve-platform/terraform-github-workflows/.github/actions/setup-cli@v0
         with:
           cli: ${{ inputs.cli }}
           cli-version: ${{ inputs.cli-version }}
 
-      - uses: evolve-platform/terraform-github-workflows/.github/actions/apply@v1
+      - uses: evolve-platform/terraform-github-workflows/.github/actions/apply@v0
         env:
           SCW_ACCESS_KEY: ${{ secrets.access-key }}
           SCW_SECRET_KEY: ${{ secrets.secret-key }}
