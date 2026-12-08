@@ -1,6 +1,6 @@
-name: Apply on AWS
+name: Apply on Azure
 
-# A site's infrastructure on AWS, applied from the default branch with
+# A site's infrastructure on Azure, applied from the default branch with
 # Terraform or OpenTofu. The README describes the inputs and the identity.
 
 on:
@@ -33,12 +33,16 @@ on:
         required: false
         type: string
         default: ""
-      role-arn:
-        description: "The ARN of the IAM role an apply assumes."
+      tenant-id:
+        description: "The tenant the identity and the subscription belong to."
         required: true
         type: string
-      region:
-        description: "The region the session is issued in, such as eu-central-1."
+      subscription-id:
+        description: "The subscription the providers work in."
+        required: true
+        type: string
+      client-id:
+        description: "The client id of the identity an apply runs as."
         required: true
         type: string
 
@@ -60,18 +64,32 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: evolve-platform/terraform-github-workflows/.github/actions/setup-cli@v1
+      - uses: evolve-platform/terraform-github-workflows/.github/actions/setup-cli@v0
         with:
           cli: ${{ inputs.cli }}
           cli-version: ${{ inputs.cli-version }}
 
-      - name: Sign in to AWS
-        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+      - name: Sign in to Azure
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
-          role-to-assume: ${{ inputs.role-arn }}
-          aws-region: ${{ inputs.region }}
+          client-id: ${{ inputs.client-id }}
+          tenant-id: ${{ inputs.tenant-id }}
+          subscription-id: ${{ inputs.subscription-id }}
 
-      - uses: evolve-platform/terraform-github-workflows/.github/actions/apply@v1
+      - name: Use the Azure identity in the providers
+        env:
+          CLIENT_ID: ${{ inputs.client-id }}
+          TENANT_ID: ${{ inputs.tenant-id }}
+          SUBSCRIPTION_ID: ${{ inputs.subscription-id }}
+        run: |
+          {
+            echo "ARM_USE_OIDC=true"
+            echo "ARM_CLIENT_ID=$CLIENT_ID"
+            echo "ARM_TENANT_ID=$TENANT_ID"
+            echo "ARM_SUBSCRIPTION_ID=$SUBSCRIPTION_ID"
+          } >> "$GITHUB_ENV"
+
+      - uses: evolve-platform/terraform-github-workflows/.github/actions/apply@v0
         with:
           cli: ${{ inputs.cli }}
           working-directory: ${{ inputs.working-directory }}

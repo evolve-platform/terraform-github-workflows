@@ -1,13 +1,13 @@
-name: Apply on Google Cloud
+name: Plan on AWS
 
-# A site's infrastructure on Google Cloud, applied from the default branch with
+# A site's infrastructure on AWS, planned on a pull request with
 # Terraform or OpenTofu. The README describes the inputs and the identity.
 
 on:
   workflow_call:
     inputs:
       environment:
-        description: "The environment, such as tst or prd. The job runs in the GitHub environment of this name."
+        description: "The environment, such as tst or prd. Names the summary and the comment."
         required: true
         type: string
       cli:
@@ -29,51 +29,59 @@ on:
         type: string
         default: ""
       var-file:
-        description: "The variables file, relative to the working directory. Left empty, apply passes none."
+        description: "The variables file, relative to the working directory. Left empty, plan passes none."
         required: false
         type: string
         default: ""
-      workload-identity-provider:
-        description: "The full name of the workload identity provider."
+      comment:
+        description: "Whether the plan is also posted as a comment on the pull request, besides the job summary."
+        required: false
+        type: boolean
+        default: true
+      role-arn:
+        description: "The ARN of the IAM role a plan assumes."
         required: true
         type: string
-      service-account:
-        description: "The service account an apply runs as."
+      region:
+        description: "The region the session is issued in, such as eu-central-1."
         required: true
         type: string
 
 permissions: {}
 
 jobs:
-  apply:
+  plan:
     runs-on: ubuntu-24.04
-    environment: ${{ inputs.environment }}
     permissions:
       contents: read
       id-token: write
-    # Applies of one environment run one at a time and are never cancelled.
+      pull-requests: write
+    # One plan per pull request and environment; a newer push replaces it. The
+    # state lock keeps a plan and an apply from overlapping.
     concurrency:
-      group: apply-${{ github.repository }}-${{ inputs.environment }}
-      cancel-in-progress: false
+      group: plan-${{ github.repository }}-${{ inputs.environment }}-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: evolve-platform/terraform-github-workflows/.github/actions/setup-cli@v1
+      - uses: evolve-platform/terraform-github-workflows/.github/actions/setup-cli@v0
         with:
           cli: ${{ inputs.cli }}
           cli-version: ${{ inputs.cli-version }}
 
-      - name: Sign in to Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      - name: Sign in to AWS
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
-          workload_identity_provider: ${{ inputs.workload-identity-provider }}
-          service_account: ${{ inputs.service-account }}
+          role-to-assume: ${{ inputs.role-arn }}
+          aws-region: ${{ inputs.region }}
 
-      - uses: evolve-platform/terraform-github-workflows/.github/actions/apply@v1
+      - uses: evolve-platform/terraform-github-workflows/.github/actions/plan@v0
         with:
           cli: ${{ inputs.cli }}
+          environment: ${{ inputs.environment }}
           working-directory: ${{ inputs.working-directory }}
           backend-config: ${{ inputs.backend-config }}
           var-file: ${{ inputs.var-file }}
+          comment: ${{ inputs.comment }}

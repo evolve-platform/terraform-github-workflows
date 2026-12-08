@@ -1,6 +1,6 @@
-name: Plan on Azure
+name: Plan on Google Cloud
 
-# A site's infrastructure on Azure, planned on a pull request with
+# A site's infrastructure on Google Cloud, planned on a pull request with
 # Terraform or OpenTofu. The README describes the inputs and the identity.
 
 on:
@@ -38,16 +38,12 @@ on:
         required: false
         type: boolean
         default: true
-      tenant-id:
-        description: "The tenant the identity and the subscription belong to."
+      workload-identity-provider:
+        description: "The full name of the workload identity provider."
         required: true
         type: string
-      subscription-id:
-        description: "The subscription the providers work in."
-        required: true
-        type: string
-      client-id:
-        description: "The client id of the identity a plan runs as."
+      service-account:
+        description: "The service account a plan runs as."
         required: true
         type: string
 
@@ -70,32 +66,18 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: evolve-platform/terraform-github-workflows/.github/actions/setup-cli@v1
+      - uses: evolve-platform/terraform-github-workflows/.github/actions/setup-cli@v0
         with:
           cli: ${{ inputs.cli }}
           cli-version: ${{ inputs.cli-version }}
 
-      - name: Sign in to Azure
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - name: Sign in to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
-          client-id: ${{ inputs.client-id }}
-          tenant-id: ${{ inputs.tenant-id }}
-          subscription-id: ${{ inputs.subscription-id }}
+          workload_identity_provider: ${{ inputs.workload-identity-provider }}
+          service_account: ${{ inputs.service-account }}
 
-      - name: Use the Azure identity in the providers
-        env:
-          CLIENT_ID: ${{ inputs.client-id }}
-          TENANT_ID: ${{ inputs.tenant-id }}
-          SUBSCRIPTION_ID: ${{ inputs.subscription-id }}
-        run: |
-          {
-            echo "ARM_USE_OIDC=true"
-            echo "ARM_CLIENT_ID=$CLIENT_ID"
-            echo "ARM_TENANT_ID=$TENANT_ID"
-            echo "ARM_SUBSCRIPTION_ID=$SUBSCRIPTION_ID"
-          } >> "$GITHUB_ENV"
-
-      - uses: evolve-platform/terraform-github-workflows/.github/actions/plan@v1
+      - uses: evolve-platform/terraform-github-workflows/.github/actions/plan@v0
         with:
           cli: ${{ inputs.cli }}
           environment: ${{ inputs.environment }}
